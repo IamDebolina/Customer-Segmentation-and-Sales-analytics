@@ -1,0 +1,15 @@
+# Visual Studio / SSMS local cache and settings
+.vs/
+*.suo
+*.user
+
+# SQL Server backups (optional, see note below)
+*.bak
+
+# Temporary files
+*.tmp
+~$*
+
+# Windows junk
+Thumbs.db
+Desktop.ini
