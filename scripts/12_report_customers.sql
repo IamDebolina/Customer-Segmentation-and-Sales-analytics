@@ -15,7 +15,7 @@ Highlights:
 	   - total products
 	   - lifespan (in months)
     4. Calculates valuable KPIs:
-	    - recency (months since last order)
+	    - recency (months from last order to the latest order date in the data)
 		- average order value
 		- average monthly spend
 ===============================================================================
@@ -30,7 +30,16 @@ GO
 
 CREATE VIEW gold.report_customers AS
 
-WITH base_query AS(
+WITH as_of AS (
+/*---------------------------------------------------------------------------
+0) As-Of Date: Latest order date in the data. Used instead of GETDATE() so
+   date-based KPIs stay meaningful for this historical dataset
+---------------------------------------------------------------------------*/
+SELECT MAX(order_date) AS as_of_date
+FROM gold.fact_sales
+)
+
+, base_query AS(
 /*---------------------------------------------------------------------------
 1) Base Query: Retrieves core columns from tables
 ---------------------------------------------------------------------------*/
@@ -43,10 +52,11 @@ f.quantity,
 c.customer_key,
 c.customer_number,
 CONCAT(c.first_name, ' ', c.last_name) AS customer_name,
-DATEDIFF(year, c.birthdate, GETDATE()) age
+DATEDIFF(year, c.birthdate, a.as_of_date) AS age
 FROM gold.fact_sales f
 LEFT JOIN gold.dim_customers c
 ON c.customer_key = f.customer_key
+CROSS JOIN as_of a
 WHERE order_date IS NOT NULL)
 
 , customer_aggregation AS (
@@ -89,7 +99,7 @@ CASE
     ELSE 'New'
 END AS customer_segment,
 last_order_date,
-DATEDIFF(month, last_order_date, GETDATE()) AS recency,
+DATEDIFF(month, last_order_date, a.as_of_date) AS recency,
 total_orders,
 total_sales,
 total_quantity,
@@ -104,3 +114,4 @@ CASE WHEN lifespan = 0 THEN total_sales
      ELSE total_sales / lifespan
 END AS avg_monthly_spend
 FROM customer_aggregation
+CROSS JOIN as_of a

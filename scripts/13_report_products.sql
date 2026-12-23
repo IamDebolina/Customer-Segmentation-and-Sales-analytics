@@ -15,7 +15,7 @@ Highlights:
        - total customers (unique)
        - lifespan (in months)
     4. Calculates valuable KPIs:
-       - recency (months since last sale)
+       - recency (months from last sale to the latest order date in the data)
        - average order revenue (AOR)
        - average monthly revenue
 ===============================================================================
@@ -29,7 +29,16 @@ GO
 
 CREATE VIEW gold.report_products AS
 
-WITH base_query AS (
+WITH as_of AS (
+/*---------------------------------------------------------------------------
+0) As-Of Date: Latest order date in the data. Used instead of GETDATE() so
+   date-based KPIs stay meaningful for this historical dataset
+---------------------------------------------------------------------------*/
+SELECT MAX(order_date) AS as_of_date
+FROM gold.fact_sales
+)
+
+, base_query AS (
 /*---------------------------------------------------------------------------
 1) Base Query: Retrieves core columns from fact_sales and dim_products
 ---------------------------------------------------------------------------*/
@@ -87,7 +96,7 @@ SELECT
 	subcategory,
 	cost,
 	last_sale_date,
-	DATEDIFF(MONTH, last_sale_date, GETDATE()) AS recency_in_months,
+	DATEDIFF(MONTH, last_sale_date, a.as_of_date) AS recency_in_months,
 	CASE
 		WHEN total_sales > 50000 THEN 'High-Performer'
 		WHEN total_sales >= 10000 THEN 'Mid-Range'
@@ -111,4 +120,5 @@ SELECT
 		ELSE total_sales / lifespan
 	END AS avg_monthly_revenue
 
-FROM product_aggregations 
+FROM product_aggregations
+CROSS JOIN as_of a 
